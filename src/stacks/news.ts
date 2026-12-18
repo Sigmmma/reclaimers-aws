@@ -84,7 +84,7 @@ export class NewsStack extends Stack {
     new events.Rule(this, "Schedule", {
       ruleName: "news-schedule",
       description: "Determines how often we poll RSS for CE news",
-      schedule: events.Schedule.rate(Duration.hours(1)),
+      schedule: events.Schedule.rate(Duration.hours(12)),
       // eventPattern: {},
       targets: [
         new eventsTargets.EcsTask({

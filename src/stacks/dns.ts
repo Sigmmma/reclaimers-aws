@@ -41,9 +41,9 @@ export class DnsStack extends Stack {
     //   }
     // });
 
+    const ttl = Duration.days(5);
     const baseDnsProps = {
       zone: props.dnsZone,
-      ttl: Duration.days(5),
     };
 
     //these DNS records allow @reclaimers.net email to work
@@ -54,23 +54,27 @@ export class DnsStack extends Stack {
 
     new r53.MxRecord(this, "FastmailMxA", {
       ...baseDnsProps,
+      ttl,
       values: fastmailMxRecordValues,
       recordName: "reclaimers.net",
     });
     new r53.MxRecord(this, "FastmailMxB", {
       ...baseDnsProps,
+      ttl,
       values: fastmailMxRecordValues,
       recordName: "*.reclaimers.net",
     });
     [1, 2, 3].forEach(serverNum => {
       new r53.CnameRecord(this, `DnsFastmailCname${serverNum}`, {
         ...baseDnsProps,
+        ttl,
         recordName: `fm${serverNum}._domainkey.reclaimers.net`,
         domainName: `fm${serverNum}.reclaimers.net.dkim.fmhosted.com`,
       });
     });
     new r53.TxtRecord(this, "FastmailTxt", {
       ...baseDnsProps,
+      ttl,
       recordName: "reclaimers.net",
       values: ["v=spf1 include:spf.messagingengine.com ?all"],
     });
@@ -124,6 +128,7 @@ export class DnsStack extends Stack {
     // easy subdomain for discord invites
     const discordRedirectProps = {
       ...baseDnsProps,
+      ttl,
       recordName: "discord.reclaimers.net",
       target: r53.RecordTarget.fromAlias(new r53t.ApiGateway(props.discordRedirectApi)),
     };

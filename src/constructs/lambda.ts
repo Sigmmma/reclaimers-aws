@@ -10,7 +10,7 @@ export class InlineNodeLambda extends Construct {
   constructor(scope: Construct, id: string, src: string) {
     super(scope, id);
     this.func = new lambda.Function(this, "Function", {
-      runtime: lambda.Runtime.NODEJS_18_X,
+      runtime: lambda.Runtime.NODEJS_LATEST,
       handler: "index.handler",
       code: lambda.Code.fromInline(src)
     });

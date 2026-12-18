@@ -1,5 +1,12 @@
-import { aws_codebuild as cb, aws_cloudfront as cf, aws_iam as iam, aws_certificatemanager as acm, aws_cloudfront_origins as cfo, Stack, Duration, StackProps, App} from "aws-cdk-lib";
-import { BasicBucket } from "../constructs/bucket";
+import {
+  aws_s3 as s3,
+  aws_codebuild as cb,
+  aws_cloudfront as cf, 
+  aws_iam as iam,
+  aws_certificatemanager as acm,
+  aws_cloudfront_origins as cfo,
+  Stack, Duration, StackProps, App
+} from "aws-cdk-lib";
 
 const CACHE_TTL_MINUTES = 120;
 
@@ -12,16 +19,22 @@ export class WikiStack extends Stack {
     super(app, id, stackProps);
 
     //this S3 bucket stores the built version of the wiki
-    const wikiBucket = new BasicBucket(this, "Bucket", {
-      name: "reclaimers-wiki-files",
-      public: true,
-      errDoc: "404/index.html"
+    const wikiBucket = new s3.Bucket(this, "Bucket", {
+      bucketName: "reclaimers-wiki-files-2",
+      websiteIndexDocument: "index.html",
+      websiteErrorDocument: "404/index.html",
+      publicReadAccess: true,
+      blockPublicAccess: {
+        blockPublicPolicy: false,
+        blockPublicAcls: false,
+        ignorePublicAcls: false,
+        restrictPublicBuckets: false,
+      },
     });
 
     //cache for expensive build files (e.g. computationally, external bandwidth)
-    const buildCache = new BasicBucket(this, "BuildCache", {
-      name: "reclaimers-wiki-build-cache",
-      public: false,
+    const buildCache = new s3.Bucket(this, "BuildCache", {
+      bucketName: "reclaimers-wiki-build-cache-2",
     });
 
     const build = new cb.Project(this, "Build", {
@@ -32,7 +45,7 @@ export class WikiStack extends Stack {
         computeType: cb.ComputeType.SMALL,
       },
       description: "Automatically builds and deploys the wiki to S3",
-      cache: cb.Cache.bucket(buildCache.bucket),
+      cache: cb.Cache.bucket(buildCache),
       source: cb.Source.gitHub({
         owner: "Sigmmma",
         repo: "c20",
@@ -46,12 +59,12 @@ export class WikiStack extends Stack {
     });
 
     //the wiki build needs permission to sync build inputs and output to our S3 buckets
-    wikiBucket.bucket.grantReadWrite(build);
-    buildCache.bucket.grantReadWrite(build);
+    wikiBucket.grantReadWrite(build);
+    buildCache.grantReadWrite(build);
     //and it needs to be able to use PutBucketWebsite to write redirects
     build.role?.addToPrincipalPolicy(new iam.PolicyStatement({
       actions: ["s3:PutBucketWebsite"],
-      resources: [wikiBucket.bucket.bucketArn],
+      resources: [wikiBucket.bucketArn],
     }));
 
     //this CDN distro fronts our wiki bucket to add cache + TLS layer
@@ -72,7 +85,7 @@ export class WikiStack extends Stack {
           defaultTtl: Duration.minutes(CACHE_TTL_MINUTES)
         }),
         viewerProtocolPolicy: cf.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        origin: new cfo.S3Origin(wikiBucket.bucket)
+        origin: new cfo.S3StaticWebsiteOrigin(wikiBucket),
       }
     });
   }
